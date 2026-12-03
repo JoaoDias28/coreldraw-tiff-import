@@ -13,6 +13,7 @@ namespace ImportarTiff
     internal static class Program
     {
         internal const string Title = "Importar como TIFF...";
+        internal const string EditableTitle = "Importar PDF editável...";
         internal const string RasterWarning =
             "O TIFF converte cores diretas em CMYK, achata transparências e transforma os contornos de corte em pixéis. " +
             "Se precisar dessas propriedades para produção, mantenha o ficheiro original.";
@@ -20,11 +21,15 @@ namespace ImportarTiff
         [STAThread]
         private static int Main(string[] args)
         {
-            if (args.Length != 2 || !Guid.TryParseExact(args[0], "N", out Guid id) ||
+            if (args.Length < 2 || args.Length > 3 || !Guid.TryParseExact(args[0], "N", out Guid id) ||
                 !Int64.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long handle))
                 return 2;
+            string mode = args.Length == 3 ? args[2] : "tiff";
+            bool editable = mode == "editable" || mode == "editable-new";
+            if (!editable && mode != "tiff") return 2;
 
             var owner = new WindowOwner(new IntPtr(handle));
+            string title = editable ? EditableTitle : Title;
             string job = Path.Combine(Path.GetTempPath(), "ImportarTIFF-" + id.ToString("N"));
             if (!Directory.Exists(job)) return 2;
 
@@ -32,23 +37,24 @@ namespace ImportarTiff
             Application.SetCompatibleTextRenderingDefault(false);
             try
             {
-                return Import(owner, job);
+                return Import(owner, job, editable, mode != "editable-new", title);
             }
             catch (OperationCanceledException) { return 1; }
             catch (Exception exception)
             {
-                MessageBox.Show(owner, ErrorMessage(exception), Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(owner, ErrorMessage(exception), title, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 3;
             }
         }
 
-        private static int Import(IWin32Window owner, string job)
+        private static int Import(IWin32Window owner, string job, bool editable, bool hasDestination, string title)
         {
             string source;
             using (var dialog = new OpenFileDialog
             {
-                Title = Title,
-                Filter = "Arte para impressão (*.pdf;*.ai;*.eps;*.ps)|*.pdf;*.ai;*.eps;*.ps|Todos os ficheiros (*.*)|*.*",
+                Title = title,
+                Filter = editable ? "PDF e Illustrator compatível (*.pdf;*.ai)|*.pdf;*.ai"
+                    : "Arte para impressão (*.pdf;*.ai;*.eps;*.ps)|*.pdf;*.ai;*.eps;*.ps|Todos os ficheiros (*.*)|*.*",
                 CheckFileExists = true,
                 RestoreDirectory = true,
                 Multiselect = false
@@ -59,20 +65,30 @@ namespace ImportarTiff
             }
 
             string ghostscript = FindGhostscript();
-            RenderSettings settings = ReadSettings();
-            using (Artwork artwork = RunWithProgress(owner, "A analisar o ficheiro…",
+            RenderSettings settings = editable ? new RenderSettings() : ReadSettings();
+            using (Artwork artwork = RunWithProgress(owner, title, "A analisar o ficheiro…",
                 token => new Artwork(ghostscript, job, source, settings, token)))
             {
                 SourcePage[] pages = artwork.Pages;
                 int layout = 0;
-                if (pages.Length > 1)
+                bool textAsCurves = false;
+                if (editable || pages.Length > 1)
                 {
-                    using (var picker = new PagePicker(artwork))
+                    using (var picker = new PagePicker(artwork, editable, hasDestination))
                     {
                         if (picker.ShowDialog(owner) != DialogResult.OK) return 1;
                         pages = picker.Pages;
                         layout = picker.LayoutMode;
+                        textAsCurves = picker.TextAsCurves;
                     }
+                }
+
+                if (editable)
+                {
+                    OutputPage[] result = RunWithProgress(owner, title, "A preparar as páginas selecionadas…",
+                        token => artwork.PrepareEditable(pages, textAsCurves, token));
+                    WriteResult(job, layout, 0, result);
+                    return 0;
                 }
 
                 long disk = artwork.EstimateDisk(pages);
@@ -87,20 +103,25 @@ namespace ImportarTiff
                         MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 1;
                 }
 
-                RenderedPage[] result = RunWithProgress(owner, "A converter as páginas selecionadas…",
+                OutputPage[] tiffs = RunWithProgress(owner, title, "A converter as páginas selecionadas…",
                     token => artwork.Render(pages, token));
                 if (artwork.Pages.Length == 1 && MessageBox.Show(owner, RasterWarning + "\n\nImportar o TIFF?",
                     Title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 1;
 
-                var lines = result.Select(page => String.Join("\t", Path.GetFileName(page.Path),
-                    page.Source.WidthPt.ToString("R", CultureInfo.InvariantCulture),
-                    page.Source.HeightPt.ToString("R", CultureInfo.InvariantCulture)));
-                File.WriteAllLines(Path.Combine(job, "resultado.txt"),
-                    new[] { layout.ToString(CultureInfo.InvariantCulture) + "\t" + settings.Dpi.ToString(CultureInfo.InvariantCulture) }
-                        .Concat(lines), Encoding.Unicode);
+                WriteResult(job, layout, settings.Dpi, tiffs);
             }
             return 0;
+        }
+
+        private static void WriteResult(string job, int layout, int dpi, OutputPage[] result)
+        {
+            var lines = result.Select(page => String.Join("\t", Path.GetFileName(page.Path),
+                page.Source.WidthPt.ToString("R", CultureInfo.InvariantCulture),
+                page.Source.HeightPt.ToString("R", CultureInfo.InvariantCulture)));
+            File.WriteAllLines(Path.Combine(job, "resultado.txt"),
+                new[] { layout.ToString(CultureInfo.InvariantCulture) + "\t" + dpi.ToString(CultureInfo.InvariantCulture) }
+                    .Concat(lines), Encoding.Unicode);
         }
 
         private static RenderSettings ReadSettings()
@@ -188,12 +209,12 @@ namespace ImportarTiff
             return "Não foi possível converter o ficheiro. Verifique as permissões e o espaço em disco.\n\n" + exception.Message;
         }
 
-        private static T RunWithProgress<T>(IWin32Window owner, string text, Func<CancellationToken, T> operation)
+        private static T RunWithProgress<T>(IWin32Window owner, string title, string text, Func<CancellationToken, T> operation)
         {
             using (var cancellation = new CancellationTokenSource())
             using (var window = new Form
             {
-                Text = Title, ClientSize = new System.Drawing.Size(430, 118),
+                Text = title, ClientSize = new System.Drawing.Size(430, 118),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
                 StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false, AutoScaleMode = AutoScaleMode.Dpi
             })

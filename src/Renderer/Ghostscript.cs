@@ -27,7 +27,7 @@ namespace ImportarTiff
         public double HeightPt;
     }
 
-    internal sealed class RenderedPage
+    internal sealed class OutputPage
     {
         public SourcePage Source;
         public string Path;
@@ -203,7 +203,7 @@ namespace ImportarTiff
             return Math.Ceiling(page.WidthPt * settings.Dpi / 72) * Math.Ceiling(page.HeightPt * settings.Dpi / 72);
         }
 
-        public RenderedPage[] Render(IEnumerable<SourcePage> pages, CancellationToken token)
+        public OutputPage[] Render(IEnumerable<SourcePage> pages, CancellationToken token)
         {
             SourcePage[] selection = pages.OrderBy(page => page.Number).ToArray();
             if (selection.Length == 0 || selection.Select(page => page.Number).Distinct().Count() != selection.Length)
@@ -226,7 +226,7 @@ namespace ImportarTiff
                     .Select(index => Path.Combine(folder, prefix + index.ToString("D4", Invariant) + ".tif")));
             }
 
-            var result = new RenderedPage[selection.Length];
+            var result = new OutputPage[selection.Length];
             for (int index = 0; index < result.Length; index++)
             {
                 var tiff = Tiff.Read(files[index]);
@@ -236,9 +236,36 @@ namespace ImportarTiff
                     Math.Abs(tiff.DpiX - settings.Dpi) > 0.01 || Math.Abs(tiff.DpiY - settings.Dpi) > 0.01)
                     throw new InvalidDataException("O TIFF da página " + page.Number + " tem dimensões ou resolução inesperadas.");
 
-                result[index] = new RenderedPage { Path = files[index], Source = page };
+                result[index] = new OutputPage { Path = files[index], Source = page };
             }
             return result;
+        }
+
+        public OutputPage[] PrepareEditable(IEnumerable<SourcePage> pages, bool textAsCurves, CancellationToken token)
+        {
+            SourcePage[] selection = pages.OrderBy(page => page.Number).ToArray();
+            if (selection.Length == 0 || selection.Select(page => page.Number).Distinct().Count() != selection.Length)
+                throw new ArgumentException("Selecione pelo menos uma página, sem duplicados.");
+
+            var result = new List<OutputPage>(selection.Length);
+            for (int offset = 0; offset < selection.Length; offset += 400)
+            {
+                SourcePage[] batch = selection.Skip(offset).Take(400).ToArray();
+                string prefix = "pdf-" + offset.ToString(Invariant) + "-";
+                Run(token, "-dPDFSTOPONERROR", "-dUseCropBox", "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.7",
+                    "-dAutoRotatePages=/None", "-dPreserveAnnots=true", "-sColorConversionStrategy=LeaveColorUnchanged",
+                    textAsCurves ? "-dNoOutputFonts" : null, "-sPageList=" + PageList(batch),
+                    "-sOutputFile=" + prefix + "%04d.pdf", "-f", Pdf);
+
+                for (int index = 0; index < batch.Length; index++)
+                {
+                    string path = Path.Combine(folder, prefix + (index + 1).ToString("D4", Invariant) + ".pdf");
+                    if (!File.Exists(path) || Detect(path) != "pdf")
+                        throw new InvalidDataException("Não foi possível preparar a página " + batch[index].Number + " para importação.");
+                    result.Add(new OutputPage { Path = path, Source = batch[index] });
+                }
+            }
+            return result.ToArray();
         }
 
         private void CheckSpace(long required)

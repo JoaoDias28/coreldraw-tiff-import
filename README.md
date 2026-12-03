@@ -1,6 +1,6 @@
 # Importar como TIFF para CorelDRAW
 
-Extensão VBA para preparar PDF, AI compatível com PDF e PostScript/EPS para importação no CorelDRAW. O projeto inclui o módulo VBA, as transformações para o menu Ficheiro, o auxiliar Windows, o motor de conversão e o código do instalador Inno Setup.
+Extensão VBA para importar no CorelDRAW. **Importar como TIFF** aceita PDF, AI compatível com PDF e PostScript/EPS. **Importar PDF editável** aceita PDF e AI compatível com PDF e entrega as páginas ao filtro PDF do CorelDRAW. Os dois comandos são instalados pelo mesmo executável para Windows.
 
 O auxiliar foi compilado e o motor foi testado com Ghostscript no macOS. O GMS é criado no editor VBA do CorelDRAW para Windows. Consulte [os resultados e o plano de homologação](docs/Validação.md).
 
@@ -17,7 +17,7 @@ Se uma versão aparecer marcada «confirmar VBA», pode selecioná-la se o edito
 3. No editor VBA, abra o **Project Explorer** com **Ctrl+R**. Se já existir um módulo `TiffImport` no projeto, remova-o e aceite exportar uma cópia se quiser guardá-la. Selecione o projeto `ImportarTIFF`, escolha **File > Import File** e importe o novo `TiffImport.bas`. Em seguida, escolha **Debug > Compile ImportarTIFF**, guarde com **Ctrl+S** e feche o CorelDRAW.
 4. Adicione o `ImportarTIFF.gms` guardado à `main` como `release/ImportarTIFF.gms`. Quando o ficheiro existir, o fluxo **Build Windows installer** publica o artefacto **ImportarTIFF-Setup**. Extraia o ZIP para obter `ImportarTIFF-Setup.exe`.
 
-A v0.1.2 precisa de um GMS criado com o módulo atualizado. Enquanto esse ficheiro estiver em falta, o fluxo verifica a compilação, publica o módulo VBA e aguarda pelo GMS para disponibilizar o instalador.
+Enquanto o GMS atualizado estiver em falta, o fluxo verifica a compilação, publica o módulo VBA e aguarda pelo GMS para disponibilizar o instalador.
 
 ## Compilar
 
@@ -32,7 +32,8 @@ Use a [ajuda em português](docs/Utilização.txt) com os utilizadores. Para con
 
 ## Integração e decisões de produção
 
-- O GMS usa o modelo de objetos do CorelDRAW 2019 para importar TIFF incorporado, validar o tamanho físico e agrupar as alterações numa operação de anulação. A instalação coloca os ficheiros da extensão em `Draw\GMS` e `Programs[64]\Addons\ImportarTIFF-FileMenu`. A pasta nova permite que o CorelDRAW reaplique a transformação do menu aos espaços de trabalho que registaram a versão anterior. A transformação coloca o comando junto de Importar ou Abrir. [Mecanismo de add-ons da Corel](https://community.coreldraw.com/sdk/w/articles/173/custom-add-ons-in-coreldraw-corel-designer-and-corel-photo-paint)
+- O GMS usa o modelo de objetos do CorelDRAW para importar os ficheiros e agrupar as alterações ao documento de destino numa operação de anulação. A instalação coloca os ficheiros da extensão em `Draw\GMS` e `Programs[64]\Addons\ImportarTIFF-ImportMenu`. A pasta nova permite que o CorelDRAW reaplique a transformação do menu aos espaços de trabalho que registaram a versão anterior. A transformação coloca os comandos junto de Importar ou Abrir. [Mecanismo de add-ons da Corel](https://community.coreldraw.com/sdk/w/articles/173/custom-add-ons-in-coreldraw-corel-designer-and-corel-photo-paint)
+- O modo editável prepara um PDF por página com o dispositivo `pdfwrite`. Para Curvas, pede ao Ghostscript para converter os glifos em contornos. O filtro PDF do CorelDRAW importa os ficheiros resultantes para camadas separadas, páginas separadas ou documentos novos. Um PDF regravado pode tratar anotações ou outros elementos interativos de forma diferente do original. [Dispositivo PDF do Ghostscript](https://ghostscript.readthedocs.io/en/gs10.08.0/VectorDevices.html)
 - O destino inicial é o canto superior esquerdo da página. Um lote horizontal ou vertical é deslocado como unidade se a caixa de colocação tocar em objetos existentes. O intervalo é de 5 mm. A disposição com páginas novas acrescenta-as ao fim e recusa a colocação se os objetos do documento também ocuparem a página nova. A extensão lê os tamanhos físicos no PDF e verifica os tamanhos e a resolução no TIFF e no CorelDRAW.
 - O Ghostscript usa a CropBox visível, limitada à MediaBox. A conversão gera TIFF CMYK a 300 ppp com redução de 600 ppp, LZW e perfil ICC incorporado. `render.conf`, junto ao auxiliar, permite ajustar ppp, fator de amostragem, threads, compressão e perfil de saída pela equipa de produção. Com `output-profile` vazio, aplica-se o CMYK predefinido do Ghostscript. A operação de importação segue a gestão de cor do documento CorelDRAW. [Dispositivos TIFF do Ghostscript](https://ghostscript.readthedocs.io/en/gs10.08.0/Devices.html)
 - Os AI compatíveis são lidos através da representação PDF. Consulte o Illustrator ou exporte para PDF quando a representação PDF estiver em falta ou incompleta. O PostScript/EPS é normalizado para PDF antes da seleção. Os resultados dependem do conteúdo efetivamente descrito pelo PostScript, incluindo a caixa delimitadora EPS.

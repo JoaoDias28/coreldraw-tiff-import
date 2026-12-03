@@ -20,6 +20,13 @@
                   userCaption="Importar como TIFF..."
                   userToolTip="Converte um PDF, AI ou EPS e importa as imagens TIFF."/>
       </xsl:if>
+      <xsl:if test="not(itemData[@guid='146855cf-2bd4-45f9-91a6-f006ddadf23a'])">
+        <itemData guid="146855cf-2bd4-45f9-91a6-f006ddadf23a"
+                  dynamicCommand="ImportarTIFF.TiffImport.ImportarPDFEditavel"
+                  dynamicCategory="2cc24a3e-fe24-4708-9a74-9c75406eebcd"
+                  userCaption="Importar PDF editável..."
+                  userToolTip="Importa páginas de PDF ou Illustrator como objetos editáveis."/>
+      </xsl:if>
     </xsl:copy>
   </xsl:template>
 </xsl:stylesheet>

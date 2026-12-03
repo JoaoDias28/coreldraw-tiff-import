@@ -50,6 +50,20 @@ internal static class Program
                 var result = artwork.Render(artwork.Pages.Skip(1), CancellationToken.None);
                 Console.WriteLine("2 TIFFs (uncompressed): " + clock.ElapsedMilliseconds + " ms, " + result.Sum(page => new FileInfo(page.Path).Length) + " bytes");
             }, new RenderSettings { Compression = "none" });
+            Run("cartaz português.ai", artwork =>
+            {
+                var result = artwork.PrepareEditable(new[] { artwork.Pages[2], artwork.Pages[1] }, false, CancellationToken.None);
+                Assert(result.Select(page => page.Source.Number).SequenceEqual(new[] { 2, 3 }), "editable page order");
+                foreach (var page in result)
+                {
+                    Run(page.Path, split =>
+                    {
+                        var geometry = split.Pages.Single();
+                        Assert(Math.Abs(geometry.WidthPt - page.Source.WidthPt) < 0.1 &&
+                            Math.Abs(geometry.HeightPt - page.Source.HeightPt) < 0.1, "editable page dimensions");
+                    });
+                }
+            });
             Run("legacy.eps", artwork =>
             {
                 Assert(artwork.Pages.Single().WidthPt == 144 && artwork.Pages[0].HeightPt == 216, "EPS BoundingBox");
@@ -58,7 +72,19 @@ internal static class Program
             Run("small.pdf", artwork => Assert(artwork.Render(artwork.Pages, CancellationToken.None).Length == 1, "single page"));
             Run("separation.pdf", artwork => Assert(artwork.Render(artwork.Pages, CancellationToken.None).Length == 1, "spot and gradient"));
             if (File.Exists(Path.Combine(fixtures, "embedded-font.pdf")))
+            {
                 Run("embedded-font.pdf", artwork => Assert(artwork.Render(artwork.Pages, CancellationToken.None).Length == 1, "embedded font"));
+                Run("embedded-font.pdf", artwork =>
+                {
+                    var editable = artwork.PrepareEditable(artwork.Pages, false, CancellationToken.None).Single();
+                    Assert(ReadPdfText(gs, editable.Path).Contains("Impressão"), "editable text retained");
+                });
+                Run("embedded-font.pdf", artwork =>
+                {
+                    var outlined = artwork.PrepareEditable(artwork.Pages, true, CancellationToken.None).Single();
+                    Assert(String.IsNullOrWhiteSpace(ReadPdfText(gs, outlined.Path)), "outlined text no longer searchable");
+                });
+            }
             if (File.Exists(Path.Combine(fixtures, "protected.pdf")))
                 ExpectError(() => Run("protected.pdf", _ => { }), "palavra-passe");
             if (args.Length >= 4 && args[2] == "--icc")
@@ -93,6 +119,18 @@ internal static class Program
     private static void Assert(bool condition, string description)
     {
         if (!condition) throw new Exception("Failed: " + description);
+    }
+
+    private static string ReadPdfText(string ghostscript, string path)
+    {
+        var start = new ProcessStartInfo(ghostscript) { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (string argument in new[] { "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=txtwrite",
+            "-dTextFormat=3", "-sOutputFile=-", "-f", path }) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start);
+        string text = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert(process.ExitCode == 0, "PDF text extraction");
+        return text;
     }
 
     private static void ExpectError(Action action, string message)

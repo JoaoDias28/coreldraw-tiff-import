@@ -9,6 +9,24 @@ IMPORTAR COMO TIFF PARA CORELDRAW
 4. Num ficheiro com várias páginas, selecione as miniaturas ou use um intervalo como
    1-3, 5. Escolha a disposição e clique em Importar.
 
+IMPORTAR PDF EDITÁVEL
+
+1. Em Ficheiro (Arquivo), escolha Importar PDF editável. Selecione um PDF ou um AI
+   guardado com compatibilidade PDF.
+2. Selecione as páginas e escolha Texto ou Curvas. Texto mantém o texto disponível
+   para edição quando o filtro PDF do CorelDRAW o consegue interpretar. Curvas
+   converte fontes de contorno em objetos vetoriais. As imagens existentes no
+   ficheiro continuam a ser imagens.
+3. Escolha Lado a lado, Na vertical, Páginas separadas neste documento ou Um novo
+   documento por página. Nos dois últimos modos cada página tem o tamanho da sua
+   página de origem. Nos documentos novos, use Guardar para criar os CDR.
+
+A importação editável prepara PDFs intermédios por página e usa o filtro PDF do
+CorelDRAW. Os objetos são movidos pelo seu limite superior esquerdo e mantêm a
+escala. Verifique o texto, os contornos de corte e as margens antes da produção.
+
+IMPORTAÇÃO COMO TIFF
+
 As imagens são incorporadas no documento. Ctrl+Z desfaz a importação completa. Se já
 houver objetos na zona de colocação, as imagens podem ser colocadas fora da área
 imprimível, mediante confirmação. Veja a posição antes de imprimir.

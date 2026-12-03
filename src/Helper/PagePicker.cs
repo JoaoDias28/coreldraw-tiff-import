@@ -17,6 +17,7 @@ namespace ImportarTiff
         private readonly FlowLayoutPanel thumbnails = new FlowLayoutPanel();
         private readonly Label summary = new Label();
         private readonly ComboBox layout = new ComboBox();
+        private readonly ComboBox textMode = new ComboBox();
         private readonly TextBox ranges = new TextBox { Width = 105 };
         private readonly Button import = new Button { Text = "Importar", AutoSize = true };
         private readonly Button previous = new Button { Text = "Anterior", AutoSize = true };
@@ -27,14 +28,17 @@ namespace ImportarTiff
         private bool updating;
         private bool closePending;
         private bool previewsFailed;
+        private readonly bool hasDestination;
 
         public SourcePage[] Pages => artwork.Pages.Where(page => selected.Contains(page.Number)).ToArray();
-        public int LayoutMode => layout.SelectedIndex;
+        public int LayoutMode => hasDestination ? layout.SelectedIndex : 3;
+        public bool TextAsCurves => textMode.SelectedIndex == 1;
 
-        public PagePicker(Artwork artwork)
+        public PagePicker(Artwork artwork, bool editable, bool hasDestination)
         {
             this.artwork = artwork;
-            Text = Program.Title;
+            this.hasDestination = hasDestination;
+            Text = editable ? Program.EditableTitle : Program.Title;
             ClientSize = new Size(690, 555);
             MinimumSize = new Size(630, 460);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -50,8 +54,24 @@ namespace ImportarTiff
             rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(rows);
-            rows.Controls.Add(new Label { AutoSize = true, Text = Program.RasterWarning, Dock = DockStyle.Fill,
-                MaximumSize = new Size(640, 0), Margin = new Padding(0, 0, 0, 8) }, 0, 0);
+            if (editable)
+            {
+                var textOptions = CreateRow();
+                var textLabel = new Label { Text = "Importar texto como", AutoSize = true, Margin = new Padding(3, 7, 3, 0) };
+                textMode.DropDownStyle = ComboBoxStyle.DropDownList;
+                textMode.Width = 155;
+                textMode.AccessibleName = textLabel.Text;
+                textMode.Items.AddRange(new object[] { "Texto", "Curvas" });
+                textMode.SelectedIndex = 0;
+                textOptions.Controls.AddRange(new Control[] { textLabel, textMode });
+                rows.Controls.Add(textOptions, 0, 0);
+                if (artwork.Pages.Length == 1) selected.Add(artwork.Pages[0].Number);
+            }
+            else
+            {
+                rows.Controls.Add(new Label { AutoSize = true, Text = Program.RasterWarning, Dock = DockStyle.Fill,
+                    MaximumSize = new Size(640, 0), Margin = new Padding(0, 0, 0, 8) }, 0, 0);
+            }
 
             thumbnails.Dock = DockStyle.Fill;
             thumbnails.AutoScroll = true;
@@ -78,7 +98,10 @@ namespace ImportarTiff
             layout.DropDownStyle = ComboBoxStyle.DropDownList;
             layout.Width = 282;
             layout.AccessibleName = layoutLabel.Text;
-            layout.Items.AddRange(new object[] { "Lado a lado na página atual", "Na vertical na página atual", "Uma nova página por imagem" });
+            if (hasDestination)
+                layout.Items.AddRange(new object[] { "Lado a lado na página atual", "Na vertical na página atual",
+                    editable ? "Páginas separadas neste documento" : "Uma nova página por imagem" });
+            if (editable) layout.Items.Add("Um novo documento por página");
             layout.SelectedIndex = 0;
             var cancel = new Button { Text = "Cancelar", AutoSize = true, DialogResult = DialogResult.Cancel };
             actions.Controls.AddRange(new Control[] { layoutLabel, layout, import, cancel });
@@ -140,7 +163,7 @@ namespace ImportarTiff
                 {
                     previewsFailed = true;
                     MessageBox.Show(this, "Não foi possível gerar as miniaturas.\n\n" + Program.ErrorMessage(exception),
-                        Program.Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             finally
@@ -218,7 +241,7 @@ namespace ImportarTiff
         private void ShowRangeError()
         {
             MessageBox.Show(this, "Introduza páginas ou intervalos separados por vírgulas, até à página " +
-                artwork.Pages.Length + ".", Program.Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                artwork.Pages.Length + ".", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void UpdateSelection(IEnumerable<int> pages)
