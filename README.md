@@ -12,7 +12,7 @@ Se uma versão aparecer marcada «confirmar VBA», pode selecioná-la se o edito
 
 ## Criar o executável no GitHub
 
-1. Abra a execução mais recente da `main` em **Actions > Build Windows installer**. Transfira o artefacto **TiffImport-VBA** e extraia `TiffImport.bas`. O módulo já está em Windows-1252 para o editor VBA.
+1. Use o [TiffImport.bas da pasta artifacts](artifacts/TiffImport.bas). O ficheiro já está em Windows-1252 para o editor VBA. No GitHub, use **Download raw file** para transferir o ficheiro com essa codificação.
 2. No CorelDRAW para Windows, abra o projeto editável `ImportarTIFF` com **Alt+F11**. Se o projeto não estiver carregado, abra a janela de encaixe **Scripts** com **Alt+Shift+F11** e use **Carregar** (**Load**) para abrir o `.gms`. Se precisar de criar o projeto, use **Novo > Novo projeto de macro** e guarde `ImportarTIFF.gms` numa pasta onde possa escrever. [Documentação do painel Scripts](https://community.coreldraw.com/sdk/w/articles/220/macro-management-in-coreldraw-graphics-suite-and-coreldraw-technical-suite)
 3. No editor VBA, abra o **Project Explorer** com **Ctrl+R**. Se já existir um módulo `TiffImport` no projeto, remova-o e aceite exportar uma cópia se quiser guardá-la. Selecione o projeto `ImportarTIFF`, escolha **File > Import File** e importe o novo `TiffImport.bas`. Em seguida, escolha **Debug > Compile ImportarTIFF**, guarde com **Ctrl+S** e feche o CorelDRAW.
 4. Adicione o `ImportarTIFF.gms` guardado à `main` como `release/ImportarTIFF.gms`. Quando o ficheiro existir, o fluxo **Build Windows installer** publica o artefacto **ImportarTIFF-Setup**. Extraia o ZIP para obter `ImportarTIFF-Setup.exe`.
