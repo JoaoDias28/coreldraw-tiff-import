@@ -1,4 +1,4 @@
-#define ProductVersion "0.1.0"
+#define ProductVersion "0.1.1"
 #define MaxTargets 48
 #define GhostscriptBase "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/"
 #define Ghostscript64Hash "52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50"
@@ -67,7 +67,7 @@ type
     GmsPath: String;
     AddonPath: String;
     Description: String;
-    HasVba: Boolean;
+    VbaDetected: Boolean;
   end;
 
 var
@@ -77,6 +77,25 @@ var
 
 function GetBinaryType(FileName: String; var BinaryType: Cardinal): Boolean;
   external 'GetBinaryTypeW@kernel32.dll stdcall';
+
+function HasBundledMacro(const GmsPath: String): Boolean;
+var
+  Item: TFindRec;
+begin
+  Result := False;
+  if FindFirst(AddBackslash(GmsPath) + '*.gms', Item) then
+    try
+      repeat
+        if ((Item.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+          (CompareText(Item.Name, 'ImportarTIFF.gms') <> 0) then begin
+          Result := True;
+          Exit;
+        end;
+      until not FindNext(Item);
+    finally
+      FindClose(Item);
+    end;
+end;
 
 procedure AddCorel(const Filename: String);
 var
@@ -117,13 +136,11 @@ begin
     Product.Description := ExtractFileName(Suite);
   Product.Description := Product.Description + ' (' + LabelText + ', v' +
     IntToStr(MS shr 16) + '.' + IntToStr(MS and $ffff) + ')';
-  Product.HasVba :=
-    (FileExists(AddBackslash(Product.GmsPath) + 'CorelMacros.gms') or
-     FileExists(AddBackslash(Product.GmsPath) + 'GlobalMacros.gms')) and
+  Product.VbaDetected := HasBundledMacro(Product.GmsPath) and
     (FileExists(AddBackslash(VbaBase) + 'Microsoft Shared\VBA\VBA7.1\VBE7.dll') or
      FileExists(AddBackslash(VbaBase) + 'Microsoft Shared\VBA\VBA7\VBE7.dll'));
-  if not Product.HasVba then
-    Product.Description := Product.Description + ' — VBA por confirmar ou em falta';
+  if not Product.VbaDetected then
+    Product.Description := Product.Description + ' — confirmar VBA';
 
   Index := GetArrayLength(Targets);
   if Index >= MaxTargets then begin
@@ -261,7 +278,6 @@ end;
 
 function InitializeSetup: Boolean;
 var
-  Index: Integer;
   FrameworkRelease: Cardinal;
 begin
   Result := False;
@@ -289,13 +305,7 @@ begin
     Exit;
   end;
 
-  for Index := 0 to GetArrayLength(Targets) - 1 do
-    if Targets[Index].HasVba then begin
-      Result := True;
-      Exit;
-    end;
-  SuppressibleMsgBox('O VBA não foi confirmado em nenhuma instalação. Em Aplicações instaladas, abra Modificar no CorelDRAW e instale Visual Basic for Applications em Utilitários. Depois volte a executar este instalador.',
-    mbError, MB_OK, IDOK);
+  Result := True;
 end;
 
 procedure InitializeWizard;
@@ -304,11 +314,11 @@ var
 begin
   ChoicePage := CreateInputOptionPage(wpWelcome, 'Versões do CorelDRAW',
     'Escolha as versões onde pretende ativar o comando.',
-    'Se o VBA estiver em falta, finalize primeiro a instalação desse componente através da opção Modificar do CorelDRAW.',
+    'Nas versões marcadas «confirmar VBA», selecione a versão se o editor VBA (Alt+F11) abrir no CorelDRAW. Se o editor estiver em falta, instale o VBA através da opção Modificar do CorelDRAW.',
     False, False);
   for Index := 0 to GetArrayLength(Targets) - 1 do begin
     ChoicePage.Add(Targets[Index].Description);
-    ChoicePage.Values[Index] := Targets[Index].HasVba;
+    ChoicePage.Values[Index] := Targets[Index].VbaDetected;
   end;
 end;
 
@@ -320,7 +330,7 @@ begin
   if not Assigned(ChoicePage) then Exit;
   Index := StrToInt(Arg);
   if Index >= GetArrayLength(Targets) then Exit;
-  Result := ChoicePage.Values[Index] and Targets[Index].HasVba;
+  Result := ChoicePage.Values[Index];
 end;
 
 function GmsDir(Arg: String): String;
@@ -338,19 +348,13 @@ end;
 function SelectionError: String;
 var
   Index: Integer;
-  Any: Boolean;
 begin
-  Result := '';
-  Any := False;
   for Index := 0 to GetArrayLength(Targets) - 1 do
     if ChoicePage.Values[Index] then begin
-      Any := True;
-      if not Targets[Index].HasVba then begin
-        Result := 'Ative o VBA nesta versão através da opção Modificar do CorelDRAW ou retire esta versão da seleção.';
-        Exit;
-      end;
+      Result := '';
+      Exit;
     end;
-  if not Any then Result := 'Selecione pelo menos uma versão com VBA.';
+  Result := 'Selecione pelo menos uma versão do CorelDRAW com o editor VBA disponível.';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
