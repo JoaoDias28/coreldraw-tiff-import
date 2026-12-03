@@ -1,4 +1,4 @@
-"""Check the additive XSLT on representative Corel menu element layouts."""
+"""Check placement and upgrades on representative Corel menu layouts."""
 import pathlib
 import subprocess
 import xml.etree.ElementTree as ET
@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "Corel"
 FILE = "2cfa7035-cbef-4276-b686-adb4f77c80d6"
 COMMAND = "222b2e31-fa9a-4410-9077-7eb1fd32849e"
+IMPORT = "785c273f-c462-4f02-9ee4-c354018e0878"
+OPEN = "f5a570a9-645e-4abb-a70b-6a45e2a18ef2"
 
 def apply(name, content):
     result = subprocess.run(
@@ -14,13 +16,12 @@ def apply(name, content):
     )
     return result.stdout
 
-for menu in (
-    '<menu><item guidRef="standard-import" /></menu>',
-    '<container><item guidRef="standard-import" /></container>',
-    '<container><container modeID="a"><item guidRef="standard-import" /></container>'
-    '<container modeID="b"><item guidRef="standard-import" /></container></container>',
-):
-    source = f'''<uiConfig lang="pt-PT"><items><itemData guid="standard-import"/></items>
+def item(guid):
+    return f'<item guidRef="{guid}"/>'
+
+
+def check_menu(menu, expected):
+    source = f'''<uiConfig lang="pt-PT"><items><itemData guid="{IMPORT}"/></items>
         <commandBars><commandBarData guid="{FILE}">{menu}</commandBarData>
         <commandBarData guid="edit"><menu><item guidRef="edit-item"/></menu></commandBarData>
         </commandBars><frame marker="custom"/></uiConfig>'''.encode()
@@ -35,10 +36,26 @@ for menu in (
     assert len(item_data) == 1
     assert item_data[0].attrib["dynamicCommand"] == "ImportarTIFF.TiffImport.ImportarComoTIFF"
     target = tree.find(f"./commandBars/commandBarData[@guid='{FILE}']")
-    imports = target.findall(".//item[@guidRef='standard-import']")
-    assert len(imports) == menu.count("standard-import")
-    assert len(target.findall(f".//item[@guidRef='{COMMAND}']")) == len(imports)
+    assert [entry.attrib["guidRef"] for entry in target.findall(".//item")] == expected
     unrelated = tree.find("./commandBars/commandBarData[@guid='edit']")
     assert [item.attrib["guidRef"] for item in unrelated.findall(".//item")] == ["edit-item"]
+    return target
+
+
+for tag in ("menu", "container"):
+    check_menu(f"<{tag}>{item(OPEN)}{item(IMPORT)}{item('export')}</{tag}>",
+               [OPEN, IMPORT, COMMAND, "export"])
+
+check_menu(
+    f'<container><container modeID="a">{item(IMPORT.upper())}{item("export")}</container>'
+    f'<container modeID="b">{item(OPEN)}{item("save")}</container></container>',
+    [IMPORT.upper(), COMMAND, "export", OPEN, COMMAND, "save"],
+)
+check_menu(f"<menu>{item('custom')}</menu>", ["custom", COMMAND])
+upgraded = check_menu(
+    f'<menu>{item(IMPORT)}{item("export")}<item guidRef="{COMMAND}" itemFace="textOnly"/></menu>',
+    [IMPORT, COMMAND, "export"],
+)
+assert upgraded.find(f".//item[@guidRef='{COMMAND}']").attrib["itemFace"] == "textOnly"
 
 print("Menu XSLT checks passed.")

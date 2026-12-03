@@ -1,4 +1,4 @@
-#define ProductVersion "0.1.1"
+#define ProductVersion "0.1.2"
 #define MaxTargets 48
 #define GhostscriptBase "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/"
 #define Ghostscript64Hash "52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50"

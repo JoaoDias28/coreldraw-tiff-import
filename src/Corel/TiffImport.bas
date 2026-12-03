@@ -39,10 +39,11 @@ Private Declare PtrSafe Function SetForegroundWindow Lib "user32" (ByVal handle 
 
 Public Sub ImportarComoTIFF()
     Static busy As Boolean
-    Dim doc As Document, originalPage As Page
+    Dim doc As Document, activeTarget As Page
     Dim files As Object, runner As Object
     Dim helper As String, taskId As String, job As String
     Dim status As Long, failure As String, jobCreated As Boolean
+    Dim targetIndex As Long, pageCount As Long
 
     If busy Then Exit Sub
     If Application.Documents.Count = 0 Then
@@ -53,7 +54,8 @@ Public Sub ImportarComoTIFF()
     busy = True
     On Error GoTo Failed
     Set doc = Application.ActiveDocument
-    Set originalPage = doc.ActivePage
+    targetIndex = doc.ActivePage.Index
+    pageCount = doc.Pages.Count
     Set files = CreateObject("Scripting.FileSystemObject")
     Set runner = CreateObject("WScript.Shell")
     helper = GetHelperPath(runner)
@@ -75,10 +77,12 @@ Public Sub ImportarComoTIFF()
             If Not (Application.ActiveDocument Is doc) Then
                 Err.Raise vbObjectError + 1203, , "O documento de destino mudou. Repita a importação no documento pretendido."
             End If
-            If Not (doc.ActivePage Is originalPage) Then
+            ' CorelDRAW can return a different Page object for the same page.
+            Set activeTarget = doc.ActivePage
+            If doc.Pages.Count <> pageCount Or activeTarget.Index <> targetIndex Then
                 Err.Raise vbObjectError + 1214, , "A página de destino mudou. Repita a importação na página pretendida."
             End If
-            ImportBatch doc, originalPage, files, job
+            ImportBatch doc, activeTarget, files, job
         Case 1, 3
             ' The helper has handled cancellation or shown the conversion error.
         Case Else
@@ -101,8 +105,8 @@ End Sub
 Private Sub ImportBatch(ByVal doc As Document, ByVal originalPage As Page, ByVal files As Object, ByVal job As String)
     Dim stream As Object, header As Variant, fields As Variant, rows As New Collection
     Dim target As Page, ownLayer As Layer, bitmap As Shape, options As New StructImportOptions
-    Dim batchLayer As Layer, originalSelection As ShapeRange, selection As ShapeRange
-    Dim layout As Long, dpi As Long, index As Long, priorPageCount As Long
+    Dim batchLayer As Layer, importedLayer As Layer, originalSelection As ShapeRange, selection As ShapeRange
+    Dim layout As Long, dpi As Long, index As Long, priorPageCount As Long, priorShapeCount As Long
     Dim openGroup As Boolean, priorOptimization As Boolean
     Dim x As Double, y As Double, width As Double, height As Double
     Dim blockWidth As Double, blockHeight As Double, gap As Double, tolerance As Double
@@ -163,8 +167,9 @@ Private Sub ImportBatch(ByVal doc As Document, ByVal originalPage As Page, ByVal
     options.Mode = cdrImportFull
     options.LinkBitmapExternally = False
     options.UseOPILinks = False
+    Set target = originalPage
     If layout <> 2 Then
-        Set batchLayer = CreateImportLayer(originalPage)
+        Set batchLayer = CreateImportLayer(target)
         Set ownLayer = batchLayer
     End If
 
@@ -185,13 +190,16 @@ Private Sub ImportBatch(ByVal doc As Document, ByVal originalPage As Page, ByVal
         End If
 
         doc.ClearSelection
+        priorShapeCount = ownLayer.Shapes.Count
         ownLayer.Import CStr(fields(0)), cdrTIFF, options
         Set selection = doc.SelectionRange
-        If ownLayer.Shapes.Count = 0 Or selection.Count <> 1 Then
+        If ownLayer.Shapes.Count <> priorShapeCount + 1 Or selection.Count <> 1 Then
             Err.Raise vbObjectError + 1206, , "O filtro TIFF não devolveu uma única imagem incorporada."
         End If
         Set bitmap = selection(1)
-        If bitmap.Type <> cdrBitmapShape Or Not (bitmap.Layer Is ownLayer) Then
+        Set importedLayer = bitmap.Layer
+        If bitmap.Type <> cdrBitmapShape Or importedLayer.Name <> ownLayer.Name Or _
+                importedLayer.Page.Index <> target.Index Then
             Err.Raise vbObjectError + 1207, , "O ficheiro importado não é uma imagem bitmap."
         End If
         If Abs(bitmap.SizeWidth - width) > tolerance Or Abs(bitmap.SizeHeight - height) > tolerance Then
