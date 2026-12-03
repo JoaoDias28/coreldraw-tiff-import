@@ -2,7 +2,7 @@
 
 Extensão VBA para preparar PDF, AI compatível com PDF e PostScript/EPS para importação no CorelDRAW. O projeto inclui o módulo VBA, as transformações para o menu Ficheiro, o auxiliar Windows, o motor de conversão e o código do instalador Inno Setup.
 
-O auxiliar foi compilado e o motor foi testado com Ghostscript no macOS. O GMS é criado no editor VBA do CorelDRAW para Windows. Ainda faltam o GMS compilado, o instalador final e a homologação em Windows. Consulte [os resultados e o plano de homologação](docs/Validação.md).
+O auxiliar foi compilado e o motor foi testado com Ghostscript no macOS. O GMS é criado no editor VBA do CorelDRAW para Windows. Consulte [os resultados e o plano de homologação](docs/Validação.md).
 
 ## Instalar nos computadores dos utilizadores
 
@@ -12,7 +12,12 @@ Se uma versão aparecer marcada «confirmar VBA», pode selecioná-la se o edito
 
 ## Criar o executável no GitHub
 
-Depois de guardar o GMS no CorelDRAW, adicione esse ficheiro ao repositório privado como `release/ImportarTIFF.gms`. O fluxo **Build Windows installer** gera o executável em Windows. Na página da execução, transfira o artefacto **ImportarTIFF-Setup**, extraia o ZIP e distribua apenas `ImportarTIFF-Setup.exe`.
+1. Abra a execução mais recente da `main` em **Actions > Build Windows installer**. Transfira o artefacto **TiffImport-VBA** e extraia `TiffImport.bas`. O módulo já está em Windows-1252 para o editor VBA.
+2. No CorelDRAW para Windows, abra o projeto editável `ImportarTIFF` com **Alt+F11**. Se o projeto não estiver carregado, abra a janela de encaixe **Scripts** com **Alt+Shift+F11** e use **Carregar** (**Load**) para abrir o `.gms`. Se precisar de criar o projeto, use **Novo > Novo projeto de macro** e guarde `ImportarTIFF.gms` numa pasta onde possa escrever. [Documentação do painel Scripts](https://community.coreldraw.com/sdk/w/articles/220/macro-management-in-coreldraw-graphics-suite-and-coreldraw-technical-suite)
+3. No editor VBA, abra o **Project Explorer** com **Ctrl+R**. Se já existir um módulo `TiffImport` no projeto, remova-o e aceite exportar uma cópia se quiser guardá-la. Selecione o projeto `ImportarTIFF`, escolha **File > Import File** e importe o novo `TiffImport.bas`. Em seguida, escolha **Debug > Compile ImportarTIFF**, guarde com **Ctrl+S** e feche o CorelDRAW.
+4. Adicione o `ImportarTIFF.gms` guardado à `main` como `release/ImportarTIFF.gms`. Quando o ficheiro existir, o fluxo **Build Windows installer** publica o artefacto **ImportarTIFF-Setup**. Extraia o ZIP para obter `ImportarTIFF-Setup.exe`.
+
+A v0.1.2 precisa de um GMS criado com o módulo atualizado. Enquanto esse ficheiro estiver em falta, o fluxo verifica a compilação, publica o módulo VBA e aguarda pelo GMS para disponibilizar o instalador.
 
 ## Compilar
 

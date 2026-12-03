@@ -71,6 +71,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed.' }
           "publish=$($hasReleaseMacro.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
+      - name: Upload VBA module for CorelDRAW
+        uses: actions/upload-artifact@v4
+        with:
+          name: TiffImport-VBA
+          path: artifacts/TiffImport.bas
+          if-no-files-found: error
+
       - name: Upload Windows installer
         if: steps.package.outputs.publish == 'true'
         uses: actions/upload-artifact@v4
