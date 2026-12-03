@@ -1,11 +1,29 @@
-param(
+﻿param(
     [switch]$PrepareMacro,
     [string]$GmsPath,
-    [string]$IsccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    [string]$IsccPath,
     [string]$SigningCommand
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Find-Iscc {
+    $compiler = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($compiler) { return $compiler.Path }
+
+    $roots = @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})
+    if ($env:LOCALAPPDATA) {
+        $roots += Join-Path $env:LOCALAPPDATA 'Programs'
+    }
+    $roots = $roots | Where-Object { $_ } | Select-Object -Unique
+    foreach ($edition in @('Inno Setup 7', 'Inno Setup 6')) {
+        foreach ($directory in $roots) {
+            $candidate = Join-Path $directory "$edition\ISCC.exe"
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+        }
+    }
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $artifacts = Join-Path $root 'artifacts'
 New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
@@ -35,9 +53,16 @@ if ($GmsPath) {
 if (-not (Test-Path -LiteralPath $packageGms -PathType Leaf)) {
     throw 'Falta artifacts\ImportarTIFF.gms. Crie o projeto no CorelDRAW para Windows conforme o README.'
 }
-if (-not (Test-Path -LiteralPath $IsccPath -PathType Leaf)) {
-    throw 'O ISCC.exe não foi encontrado. Indique o caminho com -IsccPath.'
+if (-not $IsccPath) {
+    $IsccPath = Find-Iscc
+    if (-not $IsccPath) {
+        throw 'O compilador ISCC.exe não foi encontrado. Instale o Inno Setup em https://jrsoftware.org/inno-setup/downloads ou indique o caminho com -IsccPath.'
+    }
 }
+if (-not (Test-Path -LiteralPath $IsccPath -PathType Leaf)) {
+    throw "O caminho indicado em -IsccPath não existe. Verifique o ficheiro $IsccPath."
+}
+$IsccPath = (Resolve-Path -LiteralPath $IsccPath).Path
 
 $script = Join-Path $PSScriptRoot 'ImportarTIFF.iss'
 if ($SigningCommand) {
