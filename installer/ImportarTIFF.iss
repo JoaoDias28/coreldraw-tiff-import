@@ -1,4 +1,4 @@
-#define ProductVersion "0.1.2"
+#define ProductVersion "0.1.3"
 #define MaxTargets 48
 #define GhostscriptBase "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10080/"
 #define Ghostscript64Hash "52a91b8bf09298788d7a57b9206127026c23eacd75405f0a131e26dc381dce50"
@@ -65,7 +65,7 @@ type
   TCorel = record
     Executable: String;
     GmsPath: String;
-    AddonPath: String;
+    AddonsDir: String;
     Description: String;
     VbaDetected: Boolean;
   end;
@@ -128,9 +128,9 @@ begin
   Product.Executable := Filename;
   Product.GmsPath := AddBackslash(Draw) + 'GMS';
   if Architecture = 6 then
-    Product.AddonPath := AddBackslash(Suite) + 'Programs64\Addons\ImportarTIFF'
+    Product.AddonsDir := AddBackslash(Suite) + 'Programs64\Addons'
   else
-    Product.AddonPath := AddBackslash(Suite) + 'Programs\Addons\ImportarTIFF';
+    Product.AddonsDir := AddBackslash(Suite) + 'Programs\Addons';
   Product.Description := ExtractFileName(ExtractFileDir(Suite));
   if Pos('coreldraw', Lowercase(ExtractFileName(Suite))) = 1 then
     Product.Description := ExtractFileName(Suite);
@@ -341,7 +341,9 @@ end;
 
 function AddonDir(Arg: String): String;
 begin
-  if StrToInt(Arg) < GetArrayLength(Targets) then Result := Targets[StrToInt(Arg)].AddonPath
+  { CorelDRAW records each applied UserUI transform by its installed path. }
+  if StrToInt(Arg) < GetArrayLength(Targets) then
+    Result := AddBackslash(Targets[StrToInt(Arg)].AddonsDir) + 'ImportarTIFF-FileMenu'
   else Result := ExpandConstant('{app}');
 end;
 
@@ -425,6 +427,28 @@ begin
     Exit;
   end;
   Result := InstallGhostscript;
+end;
+
+procedure RemoveOldAddonFile(const Filename: String);
+begin
+  if FileExists(Filename) and not DeleteFile(Filename) then
+    Log('Não foi possível remover o ficheiro antigo da extensão: ' + Filename);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Index: Integer;
+  OldAddon: String;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  for Index := 0 to GetArrayLength(Targets) - 1 do
+    if InstallTarget(IntToStr(Index)) then begin
+      OldAddon := AddBackslash(Targets[Index].AddonsDir) + 'ImportarTIFF';
+      RemoveOldAddonFile(AddBackslash(OldAddon) + 'Coreldrw.addon');
+      RemoveOldAddonFile(AddBackslash(OldAddon) + 'UserUI.xslt');
+      RemoveOldAddonFile(AddBackslash(OldAddon) + 'AppUI.xslt');
+      RemoveDir(OldAddon);
+    end;
 end;
 
 function InitializeUninstall: Boolean;

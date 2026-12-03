@@ -3,8 +3,8 @@ IMPORTAR COMO TIFF PARA CORELDRAW
 1. Feche o CorelDRAW e execute ImportarTIFF-Setup.exe. Escolha as versões a configurar.
    Se aparecer o assistente oficial da Artifex, leia os termos e conclua a instalação.
 2. Abra o CorelDRAW e um documento. Em Ficheiro (Arquivo), escolha Importar como TIFF...
-   Nos espaços de trabalho onde a extensão é aplicada pela primeira vez, o comando
-   aparece logo a seguir a Importar, ou a Abrir se o comando Importar estiver ausente.
+   O comando é colocado junto de Importar ou, se estiver ausente, junto de Abrir.
+   Num menu que tenha removido os dois comandos fica perto do início.
 3. Escolha um PDF, AI guardado com compatibilidade PDF, EPS ou PostScript.
 4. Num ficheiro com várias páginas, selecione as miniaturas ou use um intervalo como
    1-3, 5. Escolha a disposição e clique em Importar.
