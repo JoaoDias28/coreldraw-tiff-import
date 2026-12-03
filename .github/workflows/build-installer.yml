@@ -1,0 +1,80 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-installer.yml'
+      - 'installer/**'
+      - 'src/**'
+      - 'docs/Utilização.txt'
+      - 'release/ImportarTIFF.gms'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+          skip-lts-prepass: true
+
+      - name: Set up Inno Setup
+        id: inno
+        shell: pwsh
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $download
+          $expected = '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+          if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $expected) {
+            throw 'The Inno Setup download does not match the official SHA-256 hash.'
+          }
+          $location = Join-Path $env:RUNNER_TEMP 'Inno Setup 7'
+          $setup = Start-Process -FilePath $download -ArgumentList @(
+            '/PORTABLE=1', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/SP-', '/NORESTART',
+            "/DIR=`"$location`""
+          ) -PassThru -Wait
+          $compiler = Join-Path $location 'ISCC.exe'
+          if ($setup.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
+            throw "Inno Setup did not become available. Installer exit code $($setup.ExitCode)."
+          }
+          "compiler=$compiler" >> $env:GITHUB_OUTPUT
+
+      - name: Build and verify Windows installer
+        id: package
+        shell: pwsh
+        env:
+          ISCC_PATH: ${{ steps.inno.outputs.compiler }}
+        run: |
+          $macro = Join-Path $env:GITHUB_WORKSPACE 'release\ImportarTIFF.gms'
+          $hasReleaseMacro = Test-Path -LiteralPath $macro -PathType Leaf
+          if (-not $hasReleaseMacro) {
+            # Exercise the compiler and packaging only. A smoke-test executable is never published.
+            Write-Host 'No release macro. Checking that the setup script compiles.'
+            $macro = Join-Path $env:RUNNER_TEMP 'ImportarTIFF.gms'
+            Set-Content -LiteralPath $macro -Value 'Compile check only'
+          } elseif ((Get-Item -LiteralPath $macro).Length -eq 0) {
+            throw 'release\ImportarTIFF.gms is empty.'
+          }
+
+          powershell.exe -NoProfile -File .\installer\Build.ps1 -IsccPath "$env:ISCC_PATH" -GmsPath "$macro"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed.' }
+          "publish=$($hasReleaseMacro.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows installer
+        if: steps.package.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImportarTIFF-Setup
+          path: dist/ImportarTIFF-Setup.exe
+          if-no-files-found: error

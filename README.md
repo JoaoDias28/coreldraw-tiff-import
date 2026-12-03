@@ -10,6 +10,10 @@ Distribua `dist\ImportarTIFF-Setup.exe` depois de o compilar e validar em Window
 
 Se faltar VBA, ative-o através do instalador oficial do CorelDRAW. Se um espaço de trabalho personalizado não apresentar o comando, use a alternativa na [ajuda em português](docs/Utilização.txt).
 
+## Criar o executável no GitHub
+
+Depois de guardar o GMS no CorelDRAW, adicione esse ficheiro ao repositório privado como `release/ImportarTIFF.gms`. O fluxo **Build Windows installer** gera o executável em Windows. Na página da execução, transfira o artefacto **ImportarTIFF-Setup**, extraia o ZIP e distribua apenas `ImportarTIFF-Setup.exe`.
+
 ## Compilar
 
 Use uma estação Windows com CorelDRAW 2019 e VBA, o SDK .NET 10 e o Inno Setup 7 ou 6.7.4. Estes são requisitos da estação de compilação. O auxiliar usa o .NET Framework 4.8 fornecido pelas versões atuais do Windows 10 e 11. [Transferir o Inno Setup](https://jrsoftware.org/inno-setup/downloads) · [Documentação do .NET Framework](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server)
