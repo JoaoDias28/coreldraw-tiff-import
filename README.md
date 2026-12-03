@@ -4,6 +4,12 @@ Extensão VBA para preparar PDF, AI compatível com PDF e PostScript/EPS para im
 
 O auxiliar foi compilado e o motor foi testado com Ghostscript no macOS. O GMS é criado no editor VBA do CorelDRAW para Windows. Ainda faltam o GMS compilado, o instalador final e a homologação em Windows. Consulte [os resultados e o plano de homologação](docs/Validação.md).
 
+## Instalar nos computadores dos utilizadores
+
+Distribua `dist\ImportarTIFF-Setup.exe` depois de o compilar e validar em Windows. O utilizador fecha o CorelDRAW e executa o instalador, que copia o GMS e a extensão de menu para as versões selecionadas. O CorelDRAW carrega a extensão ao abrir, de acordo com o espaço de trabalho e a política de macros. Os passos no painel Scripts e no editor VBA servem para preparar o GMS da distribuição na estação de compilação.
+
+Se faltar VBA, ative-o através do instalador oficial do CorelDRAW. Se um espaço de trabalho personalizado não apresentar o comando, use a alternativa na [ajuda em português](docs/Utilização.txt).
+
 ## Compilar
 
 Use uma estação Windows com CorelDRAW 2019 e VBA, o SDK .NET 10 e o Inno Setup 6.7.4 ou posterior na edição de compilador apropriada. Estes são requisitos da estação de compilação. O auxiliar usa o .NET Framework 4.8 fornecido pelas versões atuais do Windows 10 e 11. [Documentação do .NET Framework](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server)
